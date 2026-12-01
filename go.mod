@@ -3,7 +3,7 @@ module github.com/civo/terraform-provider-civo
 go 1.26.11
 
 require (
-	github.com/civo/civogo v0.7.7
+	github.com/civo/civogo v0.8.1-0.20261207172726-e45474df9869
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-cty v1.5.0
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.40.0
