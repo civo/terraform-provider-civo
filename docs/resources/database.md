@@ -50,7 +50,7 @@ resource "civo_database" "custom_database" {
 - `name` (String) Name of the database
 - `nodes` (Number) Count of nodes
 - `size` (String) Size of the database
-- `version` (String) The version of the database
+- `version` (String) The version of the database. Changing it on a PostgreSQL database upgrades the database in place to that newer major version: a backup is taken first and kept, and the database is down for a few minutes while its data is upgraded. There is no downgrade, and other engines cannot change their version
 
 ### Optional
 

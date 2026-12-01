@@ -42,7 +42,7 @@ func ResourceDatabase() *schema.Resource {
 			"version": {
 				Type:         schema.TypeString,
 				Required:     true,
-				Description:  "The version of the database",
+				Description:  "The version of the database. Changing it on a PostgreSQL database upgrades the database in place to that newer major version: a backup is taken first and kept, and the database is down for a few minutes while its data is upgraded. There is no downgrade, and other engines cannot change their version",
 				ValidateFunc: validation.NoZeroValues,
 			},
 			"network_id": {
@@ -216,6 +216,20 @@ func resourceDatabaseUpdate(ctx context.Context, d *schema.ResourceData, m inter
 	_, err = apiClient.FindDatabase(d.Id())
 	if err != nil {
 		return diag.Errorf("[ERR] failed to find Database: %s", err)
+	}
+
+	// The version goes first: the upgrade needs the database ready, which it
+	// is not while another change is applied.
+	if d.HasChange("version") {
+		target := d.Get("version").(string)
+		log.Printf("[INFO] upgrading the Database %s to version %s", d.Id(), target)
+		if err := upgradeDatabaseVersion(ctx, apiClient, d.Id(), d.Get("engine").(string), target, d.Timeout(schema.TimeoutUpdate)); err != nil {
+			return diag.Errorf("[ERR] %s", err)
+		}
+	}
+
+	if !d.HasChanges("nodes", "name", "firewall_id") {
+		return resourceDatabaseRead(ctx, d, m)
 	}
 
 	config := &civogo.UpdateDatabaseRequest{
