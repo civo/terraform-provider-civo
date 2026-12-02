@@ -1,4 +1,12 @@
 
+## [v1.4.3](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.3) (2 December 2026)
+
+## [v1.4.2](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.2) (2 December 2026)
+
+### Merged
+- [#450](https://github.com/civo/terraform-provider-civo/pull/450) - fix(kubernetes): bump civogo to v0.7.7 so the cluster data source returns the kubeconfig
+- [#448](https://github.com/civo/terraform-provider-civo/pull/448) - docs: use g4s.kube.small in simplest kubernetes cluster example
+
 ## [v1.4.1](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.1) (25 November 2026)
 
 ### Merged
