@@ -47,6 +47,7 @@ func Provider() *schema.Provider {
 				Type:             schema.TypeString,
 				Optional:         true,
 				DefaultFunc:      schema.EnvDefaultFunc("CIVO_TOKEN", ""),
+				Sensitive:        true,
 				Description:      "This is the Civo API token. Alternatively, this can also be specified using `CIVO_TOKEN` environment variable.",
 				Deprecated:       "",
 				ValidateDiagFunc: validateTokenUsage,
