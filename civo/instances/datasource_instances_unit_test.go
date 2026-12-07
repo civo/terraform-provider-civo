@@ -71,3 +71,18 @@ func TestDataSourceInstances_ipAddresses(t *testing.T) {
 		t.Errorf("public_ip: expected 74.220.20.30, got %v", got)
 	}
 }
+
+// TestDataSourceInstances_omitsInitialPassword keeps the instance credential out of the list,
+// whose nested fields can't be marked Sensitive; civo_instance still returns it for one instance.
+func TestDataSourceInstances_omitsInitialPassword(t *testing.T) {
+	ds := DataSourceInstances()
+	if _, ok := ds.Schema["instances"].Elem.(*schema.Resource).Schema["initial_password"]; ok {
+		t.Error("the instances list should not include initial_password")
+	}
+	for _, block := range []string{"filter", "sort"} {
+		key := ds.Schema[block].Elem.(*schema.Resource).Schema["key"]
+		if _, errs := key.ValidateFunc("initial_password", block+".0.key"); len(errs) == 0 {
+			t.Errorf("expected initial_password to be rejected as a %s key", block)
+		}
+	}
+}
