@@ -21,6 +21,13 @@ func TestProvider(t *testing.T) {
 	}
 }
 
+// TestProvider_tokenSensitive keeps the API token out of plan output
+func TestProvider_tokenSensitive(t *testing.T) {
+	if !Provider().Schema["token"].Sensitive {
+		t.Error("token on the provider should be Sensitive")
+	}
+}
+
 // TestProvider_impl tests the provider implementation
 func TestProvider_impl(t *testing.T) {
 	var _ *schema.Provider = Provider()

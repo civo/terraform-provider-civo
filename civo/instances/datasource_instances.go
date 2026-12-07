@@ -15,7 +15,7 @@ func DataSourceInstances() *schema.Resource {
 	dataListConfig := &datalist.ResourceConfig{
 		Description: strings.Join([]string{
 			"Get information on instances for use in other resources, with the ability to filter and sort the results. If no filters are specified, all instances will be returned.",
-			"Note: You can use the `civo_instance` data source to obtain metadata about a single instance if you already know the id, unique hostname, or unique tag to retrieve.",
+			"Note: You can use the `civo_instance` data source to obtain metadata about a single instance, including its initial password, if you already know the id, unique hostname, or unique tag to retrieve.",
 		}, "\n\n"),
 		RecordSchema: instancesSchema(),
 		ExtraQuerySchema: map[string]*schema.Schema{
@@ -92,7 +92,6 @@ func flattenDataSourceInstances(instance, _ interface{}, extra map[string]interf
 	flattenedInstance["firewall_id"] = i.FirewallID
 	flattenedInstance["tags"] = i.Tags
 	flattenedInstance["script"] = i.Script
-	flattenedInstance["initial_password"] = i.InitialPassword
 	flattenedInstance["private_ip"] = i.PrivateIP
 	flattenedInstance["public_ip"] = i.PublicIP
 	flattenedInstance["pseudo_ip"] = i.PseudoIP
@@ -168,10 +167,6 @@ func instancesSchema() map[string]*schema.Schema {
 		"script": {
 			Type:        schema.TypeString,
 			Description: "Script of the instance",
-		},
-		"initial_password": {
-			Type:        schema.TypeString,
-			Description: "Initial password of the instance",
 		},
 		"private_ip": {
 			Type:        schema.TypeString,
