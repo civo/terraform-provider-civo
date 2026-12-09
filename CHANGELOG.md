@@ -1,4 +1,10 @@
 
+## [v1.5.0](https://github.com/civo/terraform-provider-civo/releases/tag/v1.5.0) (9 December 2026)
+
+### Merged
+- [#449](https://github.com/civo/terraform-provider-civo/pull/449) - feat(database): upgrade a PostgreSQL database in place when its version changes
+- [#451](https://github.com/civo/terraform-provider-civo/pull/451) - fix!: mark credentials Sensitive and drop initial_password from civo_instances
+
 ## [v1.4.3](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.3) (2 December 2026)
 
 ## [v1.4.2](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.2) (2 December 2026)
