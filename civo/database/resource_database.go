@@ -224,6 +224,10 @@ func resourceDatabaseUpdate(ctx context.Context, d *schema.ResourceData, m inter
 		target := d.Get("version").(string)
 		log.Printf("[INFO] upgrading the Database %s to version %s", d.Id(), target)
 		if err := upgradeDatabaseVersion(ctx, apiClient, d.Id(), d.Get("engine").(string), target, d.Timeout(schema.TimeoutUpdate)); err != nil {
+			// Keep the prior state: without this the planned version is
+			// saved although the database still runs the old one, and the
+			// next plan shows nothing to do.
+			d.Partial(true)
 			return diag.Errorf("[ERR] %s", err)
 		}
 	}
@@ -254,6 +258,9 @@ func resourceDatabaseUpdate(ctx context.Context, d *schema.ResourceData, m inter
 	log.Printf("[INFO] updating the Database %s", d.Id())
 	_, err = apiClient.UpdateDatabase(d.Id(), config)
 	if err != nil {
+		// Keep the prior state here too; the next refresh picks up a
+		// version upgrade that completed above.
+		d.Partial(true)
 		return diag.Errorf("[ERR] failed to update Database: %s", err)
 	}
 
