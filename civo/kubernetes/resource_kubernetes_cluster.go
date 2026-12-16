@@ -371,7 +371,11 @@ func resourceKubernetesClusterRead(_ context.Context, d *schema.ResourceData, m 
 	log.Printf("[INFO] retrieving the kubernetes cluster %s", d.Id())
 	resp, err := apiClient.GetKubernetesCluster(d.Id())
 	if err != nil {
-		if resp == nil {
+		// civogo returns a nil cluster for every error, so only a 404 may drop
+		// the cluster from state. A 5xx, timeout or rate limit must fail the
+		// refresh, or the next plan tries to create the cluster again.
+		if errors.Is(err, civogo.DatabaseKubernetesClusterNotFoundError) {
+			log.Printf("[WARN] kubernetes cluster %s not found, removing it from state", d.Id())
 			d.SetId("")
 			return nil
 		}
