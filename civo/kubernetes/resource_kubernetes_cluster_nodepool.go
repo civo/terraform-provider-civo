@@ -146,7 +146,9 @@ func resourceKubernetesClusterNodePoolRead(_ context.Context, d *schema.Resource
 	log.Printf("[INFO] retrieving the kubernetes cluster %s", clusterID)
 	resp, err := apiClient.GetKubernetesCluster(clusterID)
 	if err != nil {
-		if resp == nil {
+		// Only a 404 may drop the pool from state; see resourceKubernetesClusterRead.
+		if errors.Is(err, civogo.DatabaseKubernetesClusterNotFoundError) {
+			log.Printf("[WARN] kubernetes cluster %s not found, removing pool %s from state", clusterID, d.Id())
 			d.SetId("")
 			return nil
 		}
@@ -156,7 +158,8 @@ func resourceKubernetesClusterNodePoolRead(_ context.Context, d *schema.Resource
 	log.Printf("[INFO] retrieving the kubernetes cluster pool %s", d.Id())
 	respPool, err := apiClient.GetKubernetesClusterPool(clusterID, d.Id())
 	if err != nil {
-		if resp == nil {
+		if errors.Is(err, civogo.DatabaseClusterPoolNotFoundError) {
+			log.Printf("[WARN] kubernetes cluster pool %s not found, removing it from state", d.Id())
 			d.SetId("")
 			return nil
 		}
