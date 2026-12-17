@@ -3,12 +3,12 @@
 page_title: "civo_volume Resource - terraform-provider-civo"
 subcategory: "Civo Volume"
 description: |-
-  Provides a Civo volume which can be attached to an instance in order to provide expanded storage.
+  Provides a Civo volume which can be attached to an instance in order to provide expanded storage. Create waits up to two minutes for available, then succeeds with a warning if the volume is still creating, so apply does not hang when the network has no compute yet. The volume usually becomes available once an instance, cluster, or database exists in the network or the volume is attached.
 ---
 
 # civo_volume (Resource)
 
-Provides a Civo volume which can be attached to an instance in order to provide expanded storage. Create waits briefly for `available`, then accepts a stable `creating` status so apply does not hang when the network has no compute yet (an instance, cluster, or database); the volume usually becomes `available` once compute exists or it is attached.
+Provides a Civo volume which can be attached to an instance in order to provide expanded storage. Create waits up to two minutes for available, then succeeds with a warning if the volume is still creating, so apply does not hang when the network has no compute yet. The volume usually becomes available once an instance, cluster, or database exists in the network or the volume is attached.
 
 ## Example Usage
 
@@ -55,7 +55,7 @@ resource "civo_volume" "db" {
 
 Optional:
 
-- `create` (String) How long to wait for the volume to reach `creating` or `available`. Defaults to `60m`.
+- `create` (String) Upper bound for the create wait. Create prefers `available` for up to two minutes, then accepts `creating` with a warning. A shorter timeout accepts `creating` when it expires. Defaults to `60m`.
 - `update` (String) How long to wait for a resize to be confirmed. Defaults to `60m`.
 
 ## Resizing

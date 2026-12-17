@@ -104,7 +104,11 @@ func resourceVolumeAttachmentCreate(ctx context.Context, d *schema.ResourceData,
 	d.SetId(resource.PrefixedUniqueId(fmt.Sprintf("%s-%s-", instanceID, volumeID)))
 
 	createStateConf := &resource.StateChangeConf{
-		Pending: []string{"attaching"},
+		// A volume whose create was accepted in "creating" can still read
+		// "creating", "available", or an empty status right after the attach call.
+		// Treat those as pending so same-apply attachment waits for "attached"
+		// instead of failing on an unexpected state.
+		Pending: []string{"", "creating", "available", "attaching"},
 		Target:  []string{"attached"},
 		Refresh: func() (interface{}, string, error) {
 			resp, err := apiClient.FindVolume(volumeID)
