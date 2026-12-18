@@ -9,6 +9,10 @@ description: |-
 
 {{ .Description | trimspace }}
 
+## Create wait
+
+Create waits up to two minutes for `available`, then succeeds with a warning if the volume is still `creating`, so apply does not hang when the network has no compute yet. The volume usually becomes available once an instance, cluster, or database exists in the network or the volume is attached. A shorter `create` timeout accepts `creating` when that deadline fires first.
+
 ## Example Usage
 
 {{ tffile (printf "examples/resources/%s/resource.tf" .Name)}}

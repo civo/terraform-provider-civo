@@ -13,6 +13,7 @@ import (
 func TestWaitForVolumeCreate(t *testing.T) {
 	timeoutErr := fmt.Errorf("%w: problem connecting to the API", civogo.TimeoutError)
 	notFound := fmt.Errorf("%w: gone", civogo.DatabaseVolumeNotFoundError)
+	zeroMatches := fmt.Errorf("%w: none", civogo.ZeroMatchesError)
 	hardErr := errors.New("volume read failed")
 
 	type read struct {
@@ -24,6 +25,8 @@ func TestWaitForVolumeCreate(t *testing.T) {
 		prefer       time.Duration
 		timeout      time.Duration
 		poll         time.Duration
+		notFoundGrace time.Duration
+		emptyLimit   int
 		cancelAfter  time.Duration
 		seq          []read
 		wantErr      bool
@@ -97,14 +100,27 @@ func TestWaitForVolumeCreate(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:    "not found fails",
-			prefer:  time.Minute,
-			timeout: time.Minute,
-			poll:    5 * time.Millisecond,
+			name:          "not found fails after grace",
+			prefer:        time.Minute,
+			timeout:       time.Minute,
+			poll:          5 * time.Millisecond,
+			notFoundGrace: time.Millisecond,
 			seq: []read{
 				{err: notFound},
 			},
 			wantErr: true,
+		},
+		{
+			name:          "zero matches then available within grace",
+			prefer:        time.Minute,
+			timeout:       time.Minute,
+			poll:          5 * time.Millisecond,
+			notFoundGrace: time.Minute,
+			seq: []read{
+				{err: zeroMatches},
+				{err: zeroMatches},
+				{status: "available"},
+			},
 		},
 		{
 			name:    "non-transient error fails",
@@ -131,7 +147,7 @@ func TestWaitForVolumeCreate(t *testing.T) {
 		{
 			name:    "create timeout shorter than prefer window accepts creating",
 			prefer:  time.Minute,
-			timeout: 30 * time.Millisecond,
+			timeout: 40 * time.Millisecond,
 			poll:    5 * time.Millisecond,
 			seq: []read{
 				{status: "creating"},
@@ -142,7 +158,7 @@ func TestWaitForVolumeCreate(t *testing.T) {
 		{
 			name:    "empty status at deadline fails",
 			prefer:  time.Minute,
-			timeout: 30 * time.Millisecond,
+			timeout: 40 * time.Millisecond,
 			poll:    5 * time.Millisecond,
 			seq: []read{
 				{status: ""},
@@ -150,9 +166,22 @@ func TestWaitForVolumeCreate(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:       "consecutive empty status fails before deadline",
+			prefer:     time.Minute,
+			timeout:    time.Minute,
+			poll:       5 * time.Millisecond,
+			emptyLimit: 3,
+			seq: []read{
+				{status: ""},
+				{status: ""},
+				{status: ""},
+			},
+			wantErr: true,
+		},
+		{
 			name:    "creating then empty status at deadline accepts creating",
 			prefer:  time.Minute,
-			timeout: 30 * time.Millisecond,
+			timeout: 40 * time.Millisecond,
 			poll:    5 * time.Millisecond,
 			seq: []read{
 				{status: "creating"},
@@ -163,7 +192,7 @@ func TestWaitForVolumeCreate(t *testing.T) {
 		{
 			name:    "creating then transient error at deadline accepts creating",
 			prefer:  time.Minute,
-			timeout: 30 * time.Millisecond,
+			timeout: 40 * time.Millisecond,
 			poll:    5 * time.Millisecond,
 			seq: []read{
 				{status: "creating"},
@@ -177,11 +206,21 @@ func TestWaitForVolumeCreate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			oldPrefer := volumeCreatePreferAvailable
 			oldPoll := volumeCreatePollInterval
+			oldGrace := volumeCreateNotFoundGrace
+			oldEmpty := volumeCreateEmptyStatusLimit
 			volumeCreatePreferAvailable = tt.prefer
 			volumeCreatePollInterval = tt.poll
+			if tt.notFoundGrace > 0 {
+				volumeCreateNotFoundGrace = tt.notFoundGrace
+			}
+			if tt.emptyLimit > 0 {
+				volumeCreateEmptyStatusLimit = tt.emptyLimit
+			}
 			defer func() {
 				volumeCreatePreferAvailable = oldPrefer
 				volumeCreatePollInterval = oldPoll
+				volumeCreateNotFoundGrace = oldGrace
+				volumeCreateEmptyStatusLimit = oldEmpty
 			}()
 
 			runs := tt.repeat

@@ -104,11 +104,10 @@ func resourceVolumeAttachmentCreate(ctx context.Context, d *schema.ResourceData,
 	d.SetId(resource.PrefixedUniqueId(fmt.Sprintf("%s-%s-", instanceID, volumeID)))
 
 	createStateConf := &resource.StateChangeConf{
-		// A volume whose create was accepted in "creating" can still read
-		// "creating", "available", or an empty status right after the attach call.
-		// Treat those as pending so same-apply attachment waits for "attached"
-		// instead of failing on an unexpected state.
-		Pending: []string{"", "creating", "available", "attaching"},
+		// Same-apply attach after an empty-network create can still see
+		// "creating" before "attaching". Do not treat "available" or "" as
+		// pending: that would poll for Timeout when attach never progresses.
+		Pending: []string{"creating", "attaching"},
 		Target:  []string{"attached"},
 		Refresh: func() (interface{}, string, error) {
 			resp, err := apiClient.FindVolume(volumeID)
@@ -122,7 +121,7 @@ func resourceVolumeAttachmentCreate(ctx context.Context, d *schema.ResourceData,
 		MinTimeout:     3 * time.Second,
 		NotFoundChecks: 10,
 	}
-	_, err = createStateConf.WaitForStateContext(context.Background())
+	_, err = createStateConf.WaitForStateContext(ctx)
 	if err != nil {
 		return diag.Errorf("error waiting for volume (%s) to be attached: %s", d.Id(), err)
 	}

@@ -14,8 +14,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// volumeResourceDescription is the resource intro. docs/resources/volume.md uses the same text.
-const volumeResourceDescription = "Provides a Civo volume which can be attached to an instance in order to provide expanded storage. Create waits up to two minutes for available, then succeeds with a warning if the volume is still creating, so apply does not hang when the network has no compute yet. The volume usually becomes available once an instance, cluster, or database exists in the network or the volume is attached."
+// volumeResourceDescription is the one-line resource summary (schema + docs front matter).
+const volumeResourceDescription = "Provides a Civo volume which can be attached to an instance in order to provide expanded storage."
 
 // ResourceVolume function returns a schema.Resource that represents a Volume.
 // This can be used to create, read, update, and delete operations for a Volume in the infrastructure.
@@ -538,6 +538,12 @@ var (
 	// timeout does not wait the full two minutes.
 	volumeCreatePreferAvailable = 2 * time.Minute
 	volumeCreatePollInterval    = 3 * time.Second
+	// volumeCreateNotFoundGrace tolerates FindVolume missing the new ID while
+	// the list API catches up (ZeroMatchesError is not transient).
+	volumeCreateNotFoundGrace = 30 * time.Second
+	// volumeCreateEmptyStatusLimit fails create after this many consecutive
+	// empty-status reads so we do not wait the full create timeout.
+	volumeCreateEmptyStatusLimit = 20
 )
 
 // waitForVolumeCreate polls until the volume is "available", or until it has
@@ -545,23 +551,32 @@ var (
 // The create timeout is the context deadline set by the SDK; this wait does
 // not keep a separate deadline. If that timeout is shorter than the prefer
 // window and the volume is still "creating" when the deadline fires, create
-// succeeds and the caller warns. An empty status at the deadline is an error.
+// succeeds and the caller warns. An empty status with no prior status is an
+// error (after emptyStatusLimit consecutive empty reads, or at the deadline).
 // A canceled context fails the wait. Transient API errors keep polling.
+// Not-found is retried only during volumeCreateNotFoundGrace.
 // acceptedCreating is true when create succeeds while the volume is still creating.
 func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.Volume, error), volumeID string) (bool, error) {
 	preferAvailable := volumeCreatePreferAvailable
 	if deadline, ok := ctx.Deadline(); ok {
-		if remaining := time.Until(deadline); remaining < preferAvailable {
+		if remaining := time.Until(deadline); remaining > 0 && remaining < preferAvailable {
 			preferAvailable = remaining
 		}
 	}
 	pollInterval := volumeCreatePollInterval
-	if pollInterval <= 0 {
-		pollInterval = 3 * time.Second
+	notFoundGrace := volumeCreateNotFoundGrace
+	emptyLimit := volumeCreateEmptyStatusLimit
+	if emptyLimit <= 0 {
+		emptyLimit = 20
 	}
 
 	start := time.Now()
 	lastStatus := ""
+	emptyStreak := 0
+
+	isNotFound := func(err error) bool {
+		return errors.Is(err, civogo.ZeroMatchesError) || errors.Is(err, civogo.DatabaseVolumeNotFoundError)
+	}
 
 	read := func() (*civogo.Volume, error) {
 		resp, err := findVolume(volumeID)
@@ -570,10 +585,15 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 				log.Printf("[WARN] transient error reading volume %s, retrying: %s", volumeID, err)
 				return nil, nil
 			}
+			if isNotFound(err) && time.Since(start) < notFoundGrace {
+				log.Printf("[WARN] volume %s not listed yet, retrying: %s", volumeID, err)
+				return nil, nil
+			}
 			return nil, err
 		}
 		if resp.Status != "" {
 			lastStatus = resp.Status
+			emptyStreak = 0
 		}
 		return resp, nil
 	}
@@ -583,20 +603,26 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 		return true, true, nil
 	}
 
+	fromLastStatus := func(atDeadline bool) (done bool, accepted bool, err error) {
+		switch lastStatus {
+		case "available":
+			return true, false, nil
+		case "creating":
+			return acceptCreating()
+		default:
+			if atDeadline {
+				return true, false, fmt.Errorf("timed out waiting for volume %s to be created: no status was returned", volumeID)
+			}
+			return true, false, fmt.Errorf("timed out waiting for volume %s to be created: API returned an empty status", volumeID)
+		}
+	}
+
 	decide := func(resp *civogo.Volume, deadlineReached bool) (done bool, accepted bool, err error) {
 		if resp == nil {
 			if !deadlineReached {
 				return false, false, nil
 			}
-			// A transient read at the deadline should not discard a status we already saw.
-			switch lastStatus {
-			case "available":
-				return true, false, nil
-			case "creating":
-				return acceptCreating()
-			default:
-				return true, false, fmt.Errorf("timed out waiting for volume %s to be created: no status was returned", volumeID)
-			}
+			return fromLastStatus(true)
 		}
 		switch resp.Status {
 		case "available":
@@ -607,17 +633,11 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 			}
 			return false, false, nil
 		case "":
-			// Create responses sometimes omit status; keep waiting until the deadline.
-			if !deadlineReached {
+			emptyStreak++
+			if !deadlineReached && emptyStreak < emptyLimit {
 				return false, false, nil
 			}
-			if lastStatus == "creating" {
-				return acceptCreating()
-			}
-			if lastStatus == "available" {
-				return true, false, nil
-			}
-			return true, false, fmt.Errorf("timed out waiting for volume %s to be created: API returned an empty status", volumeID)
+			return fromLastStatus(deadlineReached)
 		default:
 			return true, false, fmt.Errorf("unexpected volume status %q", resp.Status)
 		}
@@ -632,18 +652,25 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 		return accepted, err
 	}
 
-	if err := ctx.Err(); err != nil {
-		if errors.Is(err, context.Canceled) {
-			return false, err
+	// Match the old StateChangeConf Delay so the list API can include the new volume.
+	select {
+	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return false, ctx.Err()
 		}
 		return finishDeadline()
+	case <-time.After(pollInterval):
 	}
 
-	resp, err := read()
-	if err != nil {
-		return false, err
+	poll := func() (bool, bool, error) {
+		resp, err := read()
+		if err != nil {
+			return true, false, err
+		}
+		return decide(resp, false)
 	}
-	if done, accepted, err := decide(resp, false); err != nil || done {
+
+	if done, accepted, err := poll(); err != nil || done {
 		return accepted, err
 	}
 
@@ -651,13 +678,6 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 	defer ticker.Stop()
 
 	for {
-		// Prefer the context over a ready ticker so a passed deadline cannot keep polling.
-		if err := ctx.Err(); err != nil {
-			if errors.Is(err, context.Canceled) {
-				return false, err
-			}
-			return finishDeadline()
-		}
 		select {
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.Canceled) {
@@ -665,17 +685,7 @@ func waitForVolumeCreate(ctx context.Context, findVolume func(string) (*civogo.V
 			}
 			return finishDeadline()
 		case <-ticker.C:
-			if err := ctx.Err(); err != nil {
-				if errors.Is(err, context.Canceled) {
-					return false, err
-				}
-				return finishDeadline()
-			}
-			resp, err := read()
-			if err != nil {
-				return false, err
-			}
-			if done, accepted, err := decide(resp, false); err != nil || done {
+			if done, accepted, err := poll(); err != nil || done {
 				return accepted, err
 			}
 		}
