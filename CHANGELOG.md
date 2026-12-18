@@ -1,4 +1,30 @@
 
+## [v1.5.0](https://github.com/civo/terraform-provider-civo/releases/tag/v1.5.0) (9 December 2026)
+
+### Merged
+- [#449](https://github.com/civo/terraform-provider-civo/pull/449) - feat(database): upgrade a PostgreSQL database in place when its version changes
+- [#451](https://github.com/civo/terraform-provider-civo/pull/451) - fix!: mark credentials Sensitive and drop initial_password from civo_instances
+
+## [v1.4.3](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.3) (2 December 2026)
+
+## [v1.4.2](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.2) (2 December 2026)
+
+### Merged
+- [#450](https://github.com/civo/terraform-provider-civo/pull/450) - fix(kubernetes): bump civogo to v0.7.7 so the cluster data source returns the kubeconfig
+- [#448](https://github.com/civo/terraform-provider-civo/pull/448) - docs: use g4s.kube.small in simplest kubernetes cluster example
+
+## [v1.4.1](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.1) (25 November 2026)
+
+### Merged
+- [#447](https://github.com/civo/terraform-provider-civo/pull/447) - Allow civo_dns_domain_name resource to import using both domain name and domain id
+- [#439](https://github.com/civo/terraform-provider-civo/pull/439) - Fix/377 firewall docs cidr
+- [#435](https://github.com/civo/terraform-provider-civo/pull/435) - fix(kubernetes): mark kubeconfig sensitive on the civo_kubernetes_cluster data source
+- [#434](https://github.com/civo/terraform-provider-civo/pull/434) - fix(instances): stop swapping private_ip and public_ip in the civo_instances data source
+- [#436](https://github.com/civo/terraform-provider-civo/pull/436) - chore(datalist): use reflect.Pointer instead of reflect.Ptr
+- [#438](https://github.com/civo/terraform-provider-civo/pull/438) - fix(dns): return import errors instead of panicking
+- [#437](https://github.com/civo/terraform-provider-civo/pull/437) - fix(instances): drop reserved IP assignment from state when it drifts
+- [#433](https://github.com/civo/terraform-provider-civo/pull/433) - fix(418): retry transient API errors in waits and token validation
+
 ## [v1.4.0](https://github.com/civo/terraform-provider-civo/releases/tag/v1.4.0) (5 November 2026)
 
 ### Merged
