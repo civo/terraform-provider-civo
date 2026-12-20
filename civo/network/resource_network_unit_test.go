@@ -72,3 +72,16 @@ func TestResourceNetworkRead_listFails(t *testing.T) {
 		t.Fatalf("want an error and the network kept in state, got diags=%v id=%q", diags, d.Id())
 	}
 }
+
+// Create ends with a read. If the list does not show the new network yet,
+// the read must fail and keep the ID instead of silently dropping a network
+// that exists.
+func TestResourceNetworkRead_newResourceNotListedYet(t *testing.T) {
+	client := networksAPI(t, http.StatusOK, `[{"id":"net-2","label":"other"}]`)
+	d := networkState(t, "net-1")
+	d.MarkNewResource()
+
+	if diags := resourceNetworkRead(context.Background(), d, client); !diags.HasError() || d.Id() != "net-1" {
+		t.Fatalf("want an error and the network kept in state, got diags=%v id=%q", diags, d.Id())
+	}
+}
