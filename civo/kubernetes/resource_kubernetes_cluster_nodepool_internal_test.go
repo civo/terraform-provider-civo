@@ -75,7 +75,8 @@ func TestNodePoolReadInfersRegionFromCluster(t *testing.T) {
 }
 
 // poolLookupAPI fakes cluster "c1" listing the given pools, while every pool
-// lookup answers with poolStatus.
+// lookup answers with poolStatus: the pool not found error for a 404, and a
+// generic server error otherwise.
 func poolLookupAPI(t *testing.T, clusterPools string, poolStatus int) *civogo.Client {
 	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
@@ -83,7 +84,11 @@ func poolLookupAPI(t *testing.T, clusterPools string, poolStatus int) *civogo.Cl
 			_, _ = rw.Write([]byte(`{"id":"c1","pools":` + clusterPools + `}`))
 		case strings.HasPrefix(req.URL.Path, "/v2/kubernetes/clusters/c1/pools/"):
 			rw.WriteHeader(poolStatus)
-			_, _ = rw.Write([]byte(`{"code":"database_cluster_pool_not_found","reason":"not found"}`))
+			if poolStatus == http.StatusNotFound {
+				_, _ = rw.Write([]byte(`{"code":"database_cluster_pool_not_found","reason":"not found"}`))
+			} else {
+				_, _ = rw.Write([]byte(`{"code":"internal_server_error","reason":"boom"}`))
+			}
 		default:
 			t.Errorf("unexpected request %s", req.URL)
 			rw.WriteHeader(http.StatusInternalServerError)
