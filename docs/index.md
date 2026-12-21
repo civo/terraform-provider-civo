@@ -111,7 +111,7 @@ provider "civo" {
 - `region` (String) This sets the default region for all resources. If no default region is set, you will need to specify individually in every resource.
 <a id="credentials_file"></a>
 - `credentials_file` (string) specify a location for a file containing your civo credentials token 
-- `token` (String) (**Deprecated**) for legacy reasons the user can still specify the token as an input, but in order to avoid storing that in terraform state we have deprecated this and will be remove in future versions - don't use it.
+- `token` (String, Sensitive) (**Deprecated**) for legacy reasons the user can still specify the token as an input, but in order to avoid storing that in terraform state we have deprecated this and will be remove in future versions - don't use it.
 
 ## Configuring Modules
 

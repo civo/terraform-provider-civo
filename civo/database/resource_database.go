@@ -42,7 +42,7 @@ func ResourceDatabase() *schema.Resource {
 			"version": {
 				Type:         schema.TypeString,
 				Required:     true,
-				Description:  "The version of the database",
+				Description:  "The version of the database. Changing it on a PostgreSQL database upgrades the database in place to that newer major version: a backup is taken first and kept, and the database is down for a few minutes while its data is upgraded. There is no downgrade, and other engines cannot change their version",
 				ValidateFunc: validation.NoZeroValues,
 			},
 			"network_id": {
@@ -218,6 +218,24 @@ func resourceDatabaseUpdate(ctx context.Context, d *schema.ResourceData, m inter
 		return diag.Errorf("[ERR] failed to find Database: %s", err)
 	}
 
+	// The version goes first: the upgrade needs the database ready, which it
+	// is not while another change is applied.
+	if d.HasChange("version") {
+		target := d.Get("version").(string)
+		log.Printf("[INFO] upgrading the Database %s to version %s", d.Id(), target)
+		if err := upgradeDatabaseVersion(ctx, apiClient, d.Id(), d.Get("engine").(string), target, d.Timeout(schema.TimeoutUpdate)); err != nil {
+			// Keep the prior state: without this the planned version is
+			// saved although the database still runs the old one, and the
+			// next plan shows nothing to do.
+			d.Partial(true)
+			return diag.Errorf("[ERR] %s", err)
+		}
+	}
+
+	if !d.HasChanges("nodes", "name", "firewall_id") {
+		return resourceDatabaseRead(ctx, d, m)
+	}
+
 	config := &civogo.UpdateDatabaseRequest{
 		Region: apiClient.Region,
 	}
@@ -240,6 +258,9 @@ func resourceDatabaseUpdate(ctx context.Context, d *schema.ResourceData, m inter
 	log.Printf("[INFO] updating the Database %s", d.Id())
 	_, err = apiClient.UpdateDatabase(d.Id(), config)
 	if err != nil {
+		// Keep the prior state here too; the next refresh picks up a
+		// version upgrade that completed above.
+		d.Partial(true)
 		return diag.Errorf("[ERR] failed to update Database: %s", err)
 	}
 

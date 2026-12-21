@@ -4,14 +4,14 @@ page_title: "civo_instances Data Source - terraform-provider-civo"
 subcategory: "Civo Instance"
 description: |-
   Get information on instances for use in other resources, with the ability to filter and sort the results. If no filters are specified, all instances will be returned.
-  Note: You can use the civo_instance data source to obtain metadata about a single instance if you already know the id, unique hostname, or unique tag to retrieve.
+  Note: You can use the civo_instance data source to obtain metadata about a single instance, including its initial password, if you already know the id, unique hostname, or unique tag to retrieve.
 ---
 
 # civo_instances (Data Source)
 
 Get information on instances for use in other resources, with the ability to filter and sort the results. If no filters are specified, all instances will be returned.
 
-Note: You can use the `civo_instance` data source to obtain metadata about a single instance if you already know the id, unique hostname, or unique tag to retrieve.
+Note: You can use the `civo_instance` data source to obtain metadata about a single instance, including its initial password, if you already know the id, unique hostname, or unique tag to retrieve.
 
 ## Example Usage
 
@@ -44,7 +44,7 @@ data "civo_instances" "small-size" {
 
 Required:
 
-- `key` (String) Filter instances by this key. This may be one of `cpu_cores`, `created_at`, `disk_gb`, `firewall_id`, `hostname`, `id`, `initial_password`, `initial_user`, `network_id`, `notes`, `private_ip`, `pseudo_ip`, `public_ip`, `ram_mb`, `region`, `reverse_dns`, `script`, `size`, `sshkey_id`, `status`, `tags`, `template`.
+- `key` (String) Filter instances by this key. This may be one of `cpu_cores`, `created_at`, `disk_gb`, `firewall_id`, `hostname`, `id`, `initial_user`, `network_id`, `notes`, `private_ip`, `pseudo_ip`, `public_ip`, `ram_mb`, `region`, `reverse_dns`, `script`, `size`, `sshkey_id`, `status`, `tags`, `template`.
 - `values` (List of String) Only retrieves `instances` which keys has value that matches one of the values provided here
 
 Optional:
@@ -58,7 +58,7 @@ Optional:
 
 Required:
 
-- `key` (String) Sort instances by this key. This may be one of `cpu_cores`, `created_at`, `disk_gb`, `firewall_id`, `hostname`, `id`, `initial_password`, `initial_user`, `network_id`, `notes`, `private_ip`, `pseudo_ip`, `public_ip`, `ram_mb`, `region`, `reverse_dns`, `script`, `size`, `sshkey_id`, `status`, `template`.
+- `key` (String) Sort instances by this key. This may be one of `cpu_cores`, `created_at`, `disk_gb`, `firewall_id`, `hostname`, `id`, `initial_user`, `network_id`, `notes`, `private_ip`, `pseudo_ip`, `public_ip`, `ram_mb`, `region`, `reverse_dns`, `script`, `size`, `sshkey_id`, `status`, `template`.
 
 Optional:
 
@@ -76,7 +76,6 @@ Read-Only:
 - `firewall_id` (String)
 - `hostname` (String)
 - `id` (String)
-- `initial_password` (String)
 - `initial_user` (String)
 - `network_id` (String)
 - `notes` (String)

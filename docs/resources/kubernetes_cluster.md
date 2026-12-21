@@ -48,7 +48,7 @@ resource "civo_kubernetes_cluster" "example" {
     # Default firewall in the default network:
     firewall_id = data.civo_firewall.example.id
     pools {
-        size = "g4s.kube.xsmall"
+        size = "g4s.kube.small"
         node_count = 3
     }
 }
