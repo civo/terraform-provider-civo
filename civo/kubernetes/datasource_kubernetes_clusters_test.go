@@ -2,10 +2,12 @@ package kubernetes_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -117,6 +119,12 @@ func fakeClustersAPI(t *testing.T, clientRegion string) (*civogo.Client, func() 
 			mu.Unlock()
 			_, _ = w.Write([]byte(fakeClustersResponse))
 		default:
+			if id, ok := strings.CutPrefix(r.URL.Path, "/v2/kubernetes/clusters/"); ok && !strings.Contains(id, "/") {
+				if body, found := fakeClusterDetail(t, id); found {
+					_, _ = w.Write(body)
+					return
+				}
+			}
 			http.NotFound(w, r)
 		}
 	}))
@@ -132,6 +140,34 @@ func fakeClustersAPI(t *testing.T, clientRegion string) (*civogo.Client, func() 
 		defer mu.Unlock()
 		return append([]string(nil), regions...)
 	}
+}
+
+// fakeDetailKubeconfig is the kubeconfig the single-cluster endpoint returns.
+// It differs from the one in fakeClustersResponse so tests can tell which call
+// it came from: the API's list no longer returns kubeconfigs.
+const fakeDetailKubeconfig = "apiVersion: v1 # from the single-cluster endpoint"
+
+// fakeClusterDetail answers GET /v2/kubernetes/clusters/{id} with that cluster
+// from fakeClustersResponse, carrying fakeDetailKubeconfig.
+func fakeClusterDetail(t *testing.T, id string) ([]byte, bool) {
+	t.Helper()
+	var list struct {
+		Items []map[string]interface{} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(fakeClustersResponse), &list); err != nil {
+		t.Fatalf("decoding fakeClustersResponse: %v", err)
+	}
+	for _, item := range list.Items {
+		if item["id"] == id {
+			item["kubeconfig"] = fakeDetailKubeconfig
+			body, err := json.Marshal(item)
+			if err != nil {
+				t.Fatalf("encoding cluster %s: %v", id, err)
+			}
+			return body, true
+		}
+	}
+	return nil, false
 }
 
 func readClusters(t *testing.T, client *civogo.Client, config map[string]interface{}) *schema.ResourceData {
@@ -370,6 +406,8 @@ func TestDataSourceKubernetesCluster_poolLabelsAndTaints(t *testing.T) {
 		"pools.1.label":       "pool-b",
 		"pools.1.labels.tier": "gpu",
 		"pools.1.node_count":  1,
+		// civogo fetches the matched cluster on its own, as the list has no kubeconfig
+		"kubeconfig": fakeDetailKubeconfig,
 	}
 	for key, value := range want {
 		if got := d.Get(key); fmt.Sprint(got) != fmt.Sprint(value) {
