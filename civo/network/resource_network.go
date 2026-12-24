@@ -347,6 +347,14 @@ func customizeDiffNetwork(ctx context.Context, d *schema.ResourceDiff, meta inte
 	if d.Id() != "" && d.HasChange("cidr_v4") {
 		return fmt.Errorf("the 'cidr_v4' field is immutable")
 	}
+	// nameservers_v6 is only sent to the API when ipv6_enabled is true. If it
+	// is set without IPv6, the nameservers are dropped, the read stores an
+	// empty list, and every following plan would want to replace the network.
+	if ns, ok := d.Get("nameservers_v6").([]interface{}); ok && len(ns) > 0 {
+		if enabled, _ := d.Get("ipv6_enabled").(bool); !enabled {
+			return fmt.Errorf("'nameservers_v6' can only be set when 'ipv6_enabled' is true")
+		}
+	}
 	return nil
 }
 

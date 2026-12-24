@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/civo/civogo"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
 
 // networkAPI is a minimal fake of the VPC network endpoints used by
@@ -186,5 +188,50 @@ func TestResourceNetworkRead_newResourceNotListedYet(t *testing.T) {
 
 	if diags := resourceNetworkRead(context.Background(), d, client); !diags.HasError() || d.Id() != "net-1" {
 		t.Fatalf("want an error and the network kept in state, got diags=%v id=%q", diags, d.Id())
+	}
+}
+
+// TestResourceNetworkDiff_nameserversV6RequireIPv6 checks that nameservers_v6
+// without ipv6_enabled = true is rejected at plan time instead of causing a
+// replacement on every plan.
+func TestResourceNetworkDiff_nameserversV6RequireIPv6(t *testing.T) {
+	res := ResourceNetwork()
+	cases := []struct {
+		name    string
+		config  map[string]interface{}
+		wantErr bool
+	}{
+		{
+			name:    "nameservers_v6 without ipv6_enabled",
+			config:  map[string]interface{}{"label": "my-net", "nameservers_v6": []interface{}{"2001:4860:4860::8888"}},
+			wantErr: true,
+		},
+		{
+			name:    "nameservers_v6 with ipv6_enabled = false",
+			config:  map[string]interface{}{"label": "my-net", "ipv6_enabled": false, "nameservers_v6": []interface{}{"2001:4860:4860::8888"}},
+			wantErr: true,
+		},
+		{
+			name:   "nameservers_v6 with ipv6_enabled = true",
+			config: map[string]interface{}{"label": "my-net", "ipv6_enabled": true, "nameservers_v6": []interface{}{"2001:4860:4860::8888"}},
+		},
+		{
+			name:   "no nameservers_v6",
+			config: map[string]interface{}{"label": "my-net"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := res.Diff(context.Background(), nil, terraform.NewResourceConfigRaw(tc.config), nil)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "nameservers_v6") {
+					t.Fatalf("err = %v, want an error about nameservers_v6", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
